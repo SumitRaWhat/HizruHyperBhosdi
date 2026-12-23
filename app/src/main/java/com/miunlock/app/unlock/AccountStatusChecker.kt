@@ -31,6 +31,10 @@ data class AccountStatus(
     val message: String = "",
     /** Проверка не удалась: сеть, сессия, сервер. Это не «нет разрешения». */
     val failed: Boolean = false,
+    /** Raw Mi Community state fields (-1 when the source did not give them). */
+    val stateCode: Int = -1,
+    val isPass: Int = -1,
+    val buttonState: Int = -1,
 )
 
 /**
@@ -163,6 +167,9 @@ class AccountStatusChecker(
                 granted = true,
                 deadline = state.deadline,
                 source = "bbs",
+                stateCode = state.code,
+                isPass = state.isPass,
+                buttonState = state.buttonState,
                 message = if (state.deadline.isNotBlank()) {
                     "🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ выдан до ${state.deadline}"
                 } else {
@@ -172,18 +179,30 @@ class AccountStatusChecker(
             2 -> AccountStatus(
                 canApply = true,
                 source = "bbs",
+                stateCode = state.code,
+                isPass = state.isPass,
+                buttonState = state.buttonState,
                 message = "📋 Заявка не подана — можно подавать",
             )
             3 -> AccountStatus(
                 source = "bbs",
+                stateCode = state.code,
+                isPass = state.isPass,
+                buttonState = state.buttonState,
                 message = "⛔ Ошибка аккаунта. Повторите после ${state.deadline}",
             )
             4 -> AccountStatus(
                 source = "bbs",
+                stateCode = state.code,
+                isPass = state.isPass,
+                buttonState = state.buttonState,
                 message = "⛔ Аккаунт создан менее 30 дней назад",
             )
             else -> AccountStatus(
                 source = "bbs",
+                stateCode = state.code,
+                isPass = state.isPass,
+                buttonState = state.buttonState,
                 message = state.message,
                 failed = true,
             )

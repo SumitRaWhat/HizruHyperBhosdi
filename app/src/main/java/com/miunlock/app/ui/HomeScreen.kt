@@ -34,105 +34,28 @@ import androidx.compose.ui.unit.sp
 import com.miunlock.app.ui.theme.MiOrange
 
 /**
- * Третий блок главного экрана — благодарность тем, кто помогал.
- *
- * Свёрнут по умолчанию: имена нужны не каждый раз, а место на экране
- * занимают. Кнопка раскрывает список и сворачивает его обратно.
- * Порядок имён — по вкладу, места не нумеруем.
- */
-@Composable
-private fun ThanksCard() {
-    // Переживает поворот экрана: раскрытый список не должен схлопываться.
-    var open by rememberSaveable { mutableStateOf(false) }
-    SketchCard {
-        SectionTitle("03", tr("ОТДЕЛЬНАЯ БЛАГОДАРНОСТЬ", "SPECIAL THANKS", "特别鸣谢"))
-        Text(
-            tr(
-                "Приложению помогли эти люди.",
-                "These people helped the app happen.",
-                "感谢以下人员对本应用的帮助。",
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = { open = !open },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-        ) {
-            Text(
-                if (open) {
-                    tr("СКРЫТЬ", "HIDE", "收起")
-                } else {
-                    tr("ПОКАЗАТЬ СПИСОК", "SHOW THE LIST", "展开名单")
-                },
-            )
-        }
-        if (open) {
-            Spacer(Modifier.height(12.dp))
-            // Высота ограничена: список растёт вниз только до трёх строк,
-            // дальше прокручивается. Так раскрытие не выдавливает низ экрана.
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = THANKS_LIST_MAX_HEIGHT)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                thanksRows().forEach { row ->
-                    Row(Modifier.fillMaxWidth()) {
-                        row.forEach { name ->
-                            Text(
-                                name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).padding(vertical = 4.dp, horizontal = 1.dp),
-                            )
-                        }
-                        // Добиваем строку пустыми ячейками: иначе в последнем
-                        // ряду имена растягиваются на всю ширину и колонки съезжают.
-                        repeat(THANKS_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Имена по три в строку. Столбцы ничем не разделяем — только отступы. */
-private fun thanksRows(): List<List<String>> = THANKS.chunked(THANKS_COLUMNS)
-
-private const val THANKS_COLUMNS = 3
-
-/** Три строки списка: больше на этом экране не нужно, остальное — прокруткой. */
-private val THANKS_LIST_MAX_HEIGHT = 132.dp
-
-/**
- * Кто помогал. Порядок — по величине вклада, он и есть единственная
- * иерархия: места не показываем, чтобы не расставлять людей по номерам.
- */
-private val THANKS = listOf(
-    "san4ezzep",
-    "BarsOk",
-    "ded181966",
-    "Adizbey",
-    "mrmanson",
-    "Tatarin76",
-)
-
-/**
  * Стартовый экран: выбор режима. Открывается всегда при запуске.
  * Оформление то же, что в меню подачи заявки: те же карточки, кнопки и отступы.
  */
 @Composable
 fun HomeScreen(
     version: String,
+    state: com.miunlock.app.domain.AppState,
+    dispatch: (com.miunlock.app.domain.AppIntent) -> Unit,
     onApply: () -> Unit,
     onUnlock: () -> Unit,
+    onProfile: () -> Unit,
+    onGuide: () -> Unit,
     onGitHub: () -> Unit,
-    onForum: () -> Unit,
+    onTelegram: () -> Unit,
 ) {
+    val haptic = rememberHaptic()
+    val profileName = state.settings.displayProfileName
+    val profileAvatar = state.settings.displayProfileAvatar
+    // Fresh authoritative status check whenever home opens.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        dispatch(com.miunlock.app.domain.AppIntent.RefreshAccountStatus)
+    }
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -145,9 +68,14 @@ fun HomeScreen(
                 .fillMaxSize()
                 .systemBarsPadding(),
         ) {
-            AppTopBar(title = "MiUnlockApp") {
-                ForumButton(onClick = onForum)
+            AppTopBar(title = "HyperBhosdi") {
+                TelegramButton(onClick = onTelegram)
                 GithubButton(onClick = onGitHub)
+                ProfileButton(
+                    avatarUrl = profileAvatar,
+                    name = profileName,
+                    onClick = onProfile,
+                )
             }
 
             Column(
@@ -158,6 +86,7 @@ fun HomeScreen(
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                AccountStatusCard(state, dispatch, onGuide)
                 SketchCard {
                     SectionTitle("01", tr("ПОДАЧА ЗАЯВКИ", "UNLOCK APPLICATION", "申请解锁资格"))
                     Text(
@@ -170,12 +99,16 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     Button(
-                        onClick = onApply,
+                        onClick = { haptic(); onApply() },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = MiOrange),
                         shape = RoundedCornerShape(14.dp),
                     ) { Text(tr("ПОДАТЬ ЗАЯВКУ", "SUBMIT APPLICATION", "前往申请")) }
                 }
+
+                QuotaCountdownCard()
+
+                DeviceInfoCard()
 
                 SketchCard {
                     SectionTitle("02", tr("РАЗБЛОКИРОВКА ЗАГРУЗЧИКА", "BOOTLOADER UNLOCK", "解锁 Bootloader"))
@@ -189,13 +122,27 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     OutlinedButton(
-                        onClick = onUnlock,
+                        onClick = { haptic(); onUnlock() },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                     ) { Text(tr("ПЕРЕЙТИ К РАЗБЛОКИРОВКЕ", "GO TO UNLOCK", "前往解锁")) }
                 }
 
-                ThanksCard()
+                SketchCard {
+                    SectionTitle("03", "GUIDE")
+                    Text(
+                        "How permission works, quota reset time, waiting period, " +
+                            "binding your account and safe unlock steps.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { haptic(); onGuide() },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    ) { Text("OPEN GUIDE") }
+                }
+
             }
 
             Column(Modifier.fillMaxWidth()) {

@@ -15,6 +15,46 @@ data class Credentials(
 
 enum class ProxyType { NONE, HTTP }
 
+/** Appearance choices in settings. M3 Expressive is the default for new installs. */
+enum class AppearanceTheme { MI_ORANGE, MATERIAL_YOU, M3_EXPRESSIVE, AMOLED_BLACK }
+
+/** UI font size choice in Appearance. */
+enum class FontSize { SMALL, DEFAULT, LARGE }
+
+/** Light/dark choice, independent of the appearance theme. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/**
+ * Authoritative account verdict shown on home/profile. It always comes
+ * from a fresh state check (unlock server by device token first, then
+ * Mi Community bl-switch/state), never from the apply response alone:
+ * Xiaomi often answers "quota limit" even when permission was granted.
+ */
+/** A saved Mi account for quick switching. Token stays in DataStore only. */
+data class SavedAccount(
+    val userId: String = "",
+    val serviceToken: String = "",
+    val deviceId: String = "",
+    val versionName: String = "5.4.11",
+    val versionCode: Int = 500411,
+    val profileName: String = "",
+    val profileAvatarUrl: String = "",
+) {
+    val isValid: Boolean get() = serviceToken.isNotBlank() && deviceId.isNotBlank()
+    val key: String get() = userId.ifBlank { deviceId }
+}
+
+/** One recorded unlock-application attempt. */
+data class AttemptRecord(
+    val epochMs: Long = 0L,
+    val userId: String = "",
+    val verdict: AccountVerdict = AccountVerdict.UNKNOWN,
+)
+
+enum class AccountVerdict {
+    UNKNOWN, NOT_APPLIED, QUOTA_FULL, GRANTED, WAITING, ACCOUNT_ERROR, UNVERIFIED
+}
+
 /** Формула расчёта смещения: старая проверенная или новая «после полуночи». */
 enum class TimingFormula { LEGACY, NEW }
 
@@ -41,9 +81,67 @@ data class UserSettings(
     val vibration: Boolean = true,
     val statusNotifications: Boolean = true,
     val language: String = "ru",
+    val theme: AppearanceTheme = AppearanceTheme.M3_EXPRESSIVE,
+    val fontSize: FontSize = FontSize.DEFAULT,
+    /** Notification 10 minutes before the 21:30 IST quota reset. */
+    val quotaReminder: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** Retry automatically at the next day's quota reset after a quota-full result. */
+    val autoRetryNextDay: Boolean = false,
+    /** Epoch ms of the scheduled auto-retry, 0 when none. */
+    val nextRetryEpochMs: Long = 0L,
+    /** Last authoritative account verdict and when it was checked. */
+    val accountVerdict: AccountVerdict = AccountVerdict.UNKNOWN,
+    val accountStatusMessage: String = "",
+    val accountDeadline: String = "",
+    /** Unlock-eligible moment when the server named wait hours, else 0. */
+    val accountDeadlineEpochMs: Long = 0L,
+    val accountStatusCheckedAt: Long = 0L,
+    val accountStatusUserId: String = "",
+    /** Raw Mi Community state fields from the last check, for eligibility. */
+    val accountStateCode: Int = -1,
+    val accountIsPass: Int = -1,
+    val accountButtonState: Int = -1,
+    /** Manual waiting-period record: when the account was bound + wait days. */
+    val bindTimeEpochMs: Long = 0L,
+    val waitDays: Int = 7,
+    /** Take colors from the system wallpaper palette (Android 12+). */
+    val dynamicColor: Boolean = false,
+    /** Cached Mi Community profile, tied to [profileUserId] so accounts never mix. */
+    val profileName: String = "",
+    val profileAvatarUrl: String = "",
+    val profileUserId: String = "",
+    /** Manual profile edit: wins over the Mi account name/avatar when set. */
+    val profileNameOverride: String = "",
+    /** Local file path (gallery copy) or an https avatar URL (Telegram). */
+    val profileAvatarOverride: String = "",
+    val profileTelegramUsername: String = "",
     /** Пользователь нажал «Принять» с галочкой — окно про «попробуйте завтра» больше не показываем. */
     val hideRetryLaterHint: Boolean = false,
+    /** Up to 3 saved Mi accounts; the active one is [credentials]. */
+    val savedAccounts: List<SavedAccount> = emptyList(),
+    /** Recorded application attempts, newest first, capped. */
+    val attemptHistory: List<AttemptRecord> = emptyList(),
+    /** Ticked backup-checklist item ids, comma separated. */
+    val backupChecklist: String = "",
+    /** Update checker cache. */
+    val lastUpdateCheckMs: Long = 0L,
+    val latestReleaseTag: String = "",
+    val latestReleaseUrl: String = "",
+    val updateStatusMessage: String = "",
 ) {
+    /** Name shown in the profile: manual edit first, then the Mi account name. */
+    val displayProfileName: String
+        get() = profileNameOverride.ifBlank {
+            if (profileUserId.isNotBlank() && profileUserId == credentials.userId) profileName else ""
+        }
+
+    /** Avatar shown in the profile: manual edit first, then the Mi account avatar. */
+    val displayProfileAvatar: String
+        get() = profileAvatarOverride.ifBlank {
+            if (profileUserId.isNotBlank() && profileUserId == credentials.userId) profileAvatarUrl else ""
+        }
+
     val proxy: ProxySettings
         get() = when (proxyType) {
             ProxyType.HTTP -> httpProxy
@@ -121,6 +219,26 @@ sealed interface AppIntent {
     data class SetHideRetryLaterHint(val value: Boolean) : AppIntent
     data class SetStatusNotifications(val value: Boolean) : AppIntent
     data class SetLanguage(val value: String) : AppIntent
+    data class SetTheme(val value: AppearanceTheme) : AppIntent
+    data class SetThemeMode(val value: ThemeMode) : AppIntent
+    data class SetFontSize(val value: FontSize) : AppIntent
+    data class SetQuotaReminder(val value: Boolean) : AppIntent
+    data class SetAutoRetryNextDay(val value: Boolean) : AppIntent
+    data object RefreshAccountStatus : AppIntent
+    data class RecordBindTime(val waitDays: Int) : AppIntent
+    data object ClearBindTime : AppIntent
+    data class SetDynamicColor(val value: Boolean) : AppIntent
+    data object RefreshProfile : AppIntent
+    data object SignOut : AppIntent
+    data class SwitchAccount(val key: String) : AppIntent
+    data class RemoveAccount(val key: String) : AppIntent
+    data class SetBackupItem(val id: String, val done: Boolean) : AppIntent
+    data class CheckUpdate(val manual: Boolean) : AppIntent
+    data class SaveProfileEdit(
+        val name: String,
+        val avatarRef: String,
+        val telegramUsername: String,
+    ) : AppIntent
     data object Save : AppIntent
     data object Start : AppIntent
     data object Stop : AppIntent
@@ -139,4 +257,5 @@ data class AppState(
     val snackbar: String? = null,
     /** Сохранён ли токен телефона: без него часы ожидания не прочитать. */
     val hasDeviceToken: Boolean = false,
+    val statusChecking: Boolean = false,
 )

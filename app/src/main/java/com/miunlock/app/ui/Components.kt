@@ -6,7 +6,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,10 +53,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.painterResource
@@ -70,9 +75,27 @@ import com.miunlock.app.data.LogLevel
 import com.miunlock.app.data.LogTag
 import com.miunlock.app.ui.theme.MiOrange
 import com.miunlock.app.ui.theme.MiOrangeSoft
+import com.miunlock.app.ui.theme.LocalAppearance
+import com.miunlock.app.domain.AppearanceTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 /** Общие элементы оформления. Вынесены из MainActivity, чтобы не дублировать в новых экранах. */
+
+
+/** Subtle haptic tick for main buttons; respects the system setting. */
+@Composable
+fun rememberHaptic(): () -> Unit {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    return {
+        haptic.performHapticFeedback(
+            androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
+        )
+    }
+}
 
 @Composable
 fun PaperBackground() {
@@ -88,14 +111,23 @@ fun PaperBackground() {
 
 @Composable
 fun SketchCard(container: Color? = null, content: @Composable ColumnScope.() -> Unit) {
+    val expressive = LocalAppearance.current == AppearanceTheme.M3_EXPRESSIVE
+    val shape = if (expressive) {
+        RoundedCornerShape(
+            topStart = 32.dp, topEnd = 12.dp, bottomEnd = 32.dp, bottomStart = 12.dp)
+    } else {
+        RoundedCornerShape(22.dp)
+    }
     Card(
         modifier = Modifier.fillMaxWidth().border(
             1.4.dp,
             MaterialTheme.colorScheme.outline.copy(alpha = .55f),
-            RoundedCornerShape(22.dp),
+            shape,
         ),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = container ?: MaterialTheme.colorScheme.surface),
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = container ?: MaterialTheme.colorScheme.surface,
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(Modifier.padding(17.dp), content = content)
@@ -206,6 +238,95 @@ fun AppTopBar(
     }
 }
 
+
+/**
+ * Round profile picture. Downloads the avatar once per URL and falls
+ * back to initials on a colored circle when there is no picture
+ * (not signed in yet, or Xiaomi did not share one).
+ */
+@Composable
+fun AvatarImage(
+    avatarUrl: String,
+    name: String,
+    size: androidx.compose.ui.unit.Dp = 72.dp,
+) {
+    var bitmap by remember(avatarUrl) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(avatarUrl) {
+        bitmap = null
+        if (avatarUrl.isBlank()) return@LaunchedEffect
+        bitmap = withContext(Dispatchers.IO) {
+            runCatching {
+                if (avatarUrl.startsWith("http")) {
+                    val connection = URL(avatarUrl).openConnection() as HttpURLConnection
+                    connection.connectTimeout = 10_000
+                    connection.readTimeout = 10_000
+                    connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                } else {
+                    // Gallery pick copied into app storage.
+                    BitmapFactory.decodeFile(avatarUrl)
+                }
+            }.getOrNull()
+        }
+    }
+    val loaded = bitmap
+    if (loaded != null) {
+        Image(
+            bitmap = loaded.asImageBitmap(),
+            contentDescription = name.ifBlank { "Profile" },
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(size).clip(CircleShape).background(
+                MaterialTheme.colorScheme.surfaceVariant, CircleShape,
+            ),
+        )
+    } else {
+        Box(
+            Modifier.size(size).background(MiOrange, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                initialsOf(name),
+                color = Color.White,
+                fontWeight = FontWeight.Black,
+                fontSize = (size.value * 0.38f).sp,
+            )
+        }
+    }
+}
+
+private fun initialsOf(name: String): String {
+    val parts = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    return when {
+        parts.isEmpty() -> "?"
+        parts.size == 1 -> parts[0].take(1).uppercase()
+        else -> (parts[0].take(1) + parts[1].take(1)).uppercase()
+    }
+}
+
+/** Profile entry in the home top bar: avatar when known, person icon otherwise. */
+@Composable
+fun ProfileButton(avatarUrl: String, name: String, onClick: () -> Unit) {
+    val haptic = rememberHaptic()
+    IconButton(onClick = { haptic(); onClick() }) {
+        if (avatarUrl.isNotBlank() || name.isNotBlank()) {
+            AvatarImage(avatarUrl = avatarUrl, name = name, size = 30.dp)
+        } else {
+            val color = MaterialTheme.colorScheme.onSurface
+            Canvas(Modifier.size(27.dp)) {
+                drawCircle(color, radius = size.width * 0.16f, center = Offset(size.width / 2, size.height * 0.34f), style = Stroke(3.2f))
+                drawArc(
+                    color = color,
+                    startAngle = 200f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(size.width * 0.18f, size.height * 0.52f),
+                    size = Size(size.width * 0.64f, size.height * 0.64f),
+                    style = Stroke(3.2f, cap = StrokeCap.Round),
+                )
+            }
+        }
+    }
+}
+
 /** Выбор языка: флаги в один ряд, выбранный подсвечен. */
 @Composable
 fun LanguagePicker(language: String, onSelect: (String) -> Unit) {
@@ -231,9 +352,9 @@ fun RowScope.ModeActions(
     onConsole: () -> Unit,
     onSettings: () -> Unit,
     onGitHub: () -> Unit,
-    onForum: () -> Unit,
+    onTelegram: () -> Unit,
 ) {
-    ForumButton(onClick = onForum)
+    TelegramButton(onClick = onTelegram)
     GithubButton(onClick = onGitHub)
     IconButton(onClick = onConsole) { ConsoleIcon(MaterialTheme.colorScheme.onSurface) }
     IconButton(onClick = onSettings) { GearIcon() }
@@ -259,7 +380,8 @@ fun GithubButton(onClick: () -> Unit) {
         animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
         label = "githubScale",
     )
-    IconButton(onClick = onClick) {
+    val haptic = rememberHaptic()
+    IconButton(onClick = { haptic(); onClick() }) {
         Icon(
             painterResource(R.drawable.ic_github),
             contentDescription = "GitHub",
@@ -269,24 +391,34 @@ fun GithubButton(onClick: () -> Unit) {
     }
 }
 
-/** Значок 4PDA в той же манере, что и GitHub: тот же размер, тинт и «дыхание». */
+/** Telegram paper plane, drawn the same size and weight as the GitHub mark. */
 @Composable
-fun ForumButton(onClick: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "forum")
+fun TelegramButton(onClick: () -> Unit) {
+    val transition = rememberInfiniteTransition(label = "telegram")
     val scale by transition.animateFloat(
         initialValue = 0.96f,
         targetValue = 1.04f,
         animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
-        label = "forumScale",
+        label = "telegramScale",
     )
-    IconButton(onClick = onClick) {
-        Icon(
-            painterResource(R.drawable.ic_4pda),
-            contentDescription = "4PDA",
-            tint = MaterialTheme.colorScheme.onSurface,
-            // Надпись легче залитого глифа GitHub: чуть крупнее, чтобы вес совпал.
-            modifier = Modifier.size(32.dp).graphicsLayer { scaleX = scale; scaleY = scale },
-        )
+    val color = MaterialTheme.colorScheme.onSurface
+    val haptic = rememberHaptic()
+    IconButton(onClick = { haptic(); onClick() }) {
+        Canvas(Modifier.size(29.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
+            val w = size.width
+            val h = size.height
+            // Paper plane body.
+            val plane = Path().apply {
+                moveTo(w * .04f, h * .48f)
+                lineTo(w * .96f, h * .08f)
+                lineTo(w * .78f, h * .92f)
+                lineTo(w * .52f, h * .66f)
+                lineTo(w * .36f, h * .86f)
+                lineTo(w * .34f, h * .60f)
+                close()
+            }
+            drawPath(plane, color)
+        }
     }
 }
 

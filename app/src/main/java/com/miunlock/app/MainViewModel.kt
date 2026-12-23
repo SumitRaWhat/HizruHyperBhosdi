@@ -15,6 +15,7 @@ import com.miunlock.app.unlock.StatusCheck
 import com.miunlock.app.unlock.UnlockApi
 import com.miunlock.app.unlock.UnlockOutcome
 import com.miunlock.app.data.LogTag
+import com.miunlock.app.service.QuotaReminderScheduler
 import com.miunlock.app.service.UnlockService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,13 +31,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val proxyStatus = MutableStateFlow<String?>(null)
     /** Есть ли сохранённый токен телефона: по нему читаются часы ожидания. */
     private val hasDeviceToken = MutableStateFlow(false)
+    private val statusChecking = MutableStateFlow(false)
 
     init {
         viewModelScope.launch {
-            hasDeviceToken.value = app.container.unlockStore.deviceToken() != null
-            // Дамп собираем сразу: лог копируют и без нажатия «Проверить»,
-            // а без сессии в нём нечего разбирать.
-            refreshAuthDump()
+            // Startup extras must never crash the app on the splash
+            // screen: each step is isolated and fails quietly.
+            runCatching {
+                hasDeviceToken.value = app.container.unlockStore.deviceToken() != null
+            }
+            runCatching { refreshAuthDump() }
+            runCatching { checkUpdate(manual = false) }
+            runCatching { QuotaReminderScheduler.sync(getApplication()) }
         }
     }
 
@@ -75,6 +81,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         appState.copy(proxyStatus = currentProxyStatus)
     }.combine(hasDeviceToken) { appState, token ->
         appState.copy(hasDeviceToken = token)
+    }.combine(statusChecking) { appState, checking ->
+        appState.copy(statusChecking = checking)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppState())
 
     fun dispatch(intent: AppIntent) {
@@ -94,6 +102,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             is AppIntent.SetHideRetryLaterHint -> updateSettings { copy(hideRetryLaterHint = intent.value) }
             is AppIntent.SetStatusNotifications -> updateSettings { copy(statusNotifications = intent.value) }
             is AppIntent.SetLanguage -> updateSettings { copy(language = intent.value) }
+            is AppIntent.SetTheme -> updateSettings { copy(theme = intent.value) }
+            is AppIntent.SetDynamicColor -> updateSettings { copy(dynamicColor = intent.value) }
+            is AppIntent.SetThemeMode -> updateSettings { copy(themeMode = intent.value) }
+            is AppIntent.SetAutoRetryNextDay -> setAutoRetry(intent.value)
+            is AppIntent.SetFontSize -> updateSettings { copy(fontSize = intent.value) }
+            is AppIntent.SetQuotaReminder -> {
+                updateSettings { copy(quotaReminder = intent.value) }
+                viewModelScope.launch {
+                    if (intent.value) {
+                        QuotaReminderScheduler.schedule(getApplication())
+                    } else {
+                        QuotaReminderScheduler.cancel(getApplication())
+                    }
+                }
+            }
+            AppIntent.RefreshAccountStatus -> refreshAccountStatus()
+            is AppIntent.RecordBindTime -> updateSettings {
+                copy(bindTimeEpochMs = System.currentTimeMillis(), waitDays = intent.waitDays)
+            }
+            AppIntent.ClearBindTime -> updateSettings { copy(bindTimeEpochMs = 0L) }
+            AppIntent.RefreshProfile -> refreshProfile()
+            AppIntent.SignOut -> signOut()
+            is AppIntent.SwitchAccount -> switchAccount(intent.key)
+            is AppIntent.RemoveAccount -> removeAccount(intent.key)
+            is AppIntent.SetBackupItem -> updateSettings {
+                val done = backupChecklist.split(",").filter { it.isNotBlank() }.toMutableSet()
+                if (intent.done) done.add(intent.id) else done.remove(intent.id)
+                copy(backupChecklist = done.joinToString(","))
+            }
+            is AppIntent.CheckUpdate -> checkUpdate(intent.manual)
+            is AppIntent.SaveProfileEdit -> updateSettings {
+                copy(
+                    profileNameOverride = intent.name.trim(),
+                    profileAvatarOverride = intent.avatarRef.trim(),
+                    profileTelegramUsername = intent.telegramUsername.trim().removePrefix("@"),
+                )
+            }
             AppIntent.Save -> saveCredentials()
             AppIntent.Start -> start()
             AppIntent.Stop -> UnlockService.stop(getApplication())
@@ -101,6 +146,206 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             AppIntent.CheckProxy -> checkProxy()
             AppIntent.DismissMessage -> snackbar.value = null
         }
+    }
+
+    private var statusJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Fresh authoritative account check for the home/profile status
+     * card. Runs on opening home/profile; result is persisted, so the
+     * card never shows a stale "quota reached" as the final verdict.
+     */
+    private fun refreshAccountStatus() {
+        if (statusJob?.isActive == true) return
+        statusJob = viewModelScope.launch {
+            statusChecking.value = true
+            try {
+                val settings = app.container.settingsStore.current()
+                val hasToken = app.container.unlockStore.deviceToken() != null &&
+                    app.container.unlockStore.session().isValid
+                if (!settings.credentials.isValid && !hasToken) return@launch
+                app.container.accountStatus.checkAndStore()
+            } catch (error: Exception) {
+                DebugLog.error(LogTag.API, "Ошибка проверки статуса: ${errorSummary(error)}")
+                val latest = app.container.settingsStore.current()
+                app.container.settingsStore.save(
+                    latest.copy(
+                        accountVerdict = com.miunlock.app.domain.AccountVerdict.UNVERIFIED,
+                        accountStatusCheckedAt = System.currentTimeMillis(),
+                    ),
+                )
+            } finally {
+                statusChecking.value = false
+            }
+        }
+    }
+
+    private fun setAutoRetry(enabled: Boolean) {
+        viewModelScope.launch {
+            val current = app.container.settingsStore.current()
+            app.container.settingsStore.save(current.copy(autoRetryNextDay = enabled))
+            if (enabled) {
+                // Turned on after a quota-full result: schedule right away.
+                if (current.accountVerdict == com.miunlock.app.domain.AccountVerdict.QUOTA_FULL) {
+                    com.miunlock.app.service.AutoRetryScheduler.schedule(getApplication())
+                }
+            } else {
+                com.miunlock.app.service.AutoRetryScheduler.cancel(getApplication())
+            }
+        }
+    }
+
+    private var profileJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Fills the profile cache from the saved Mi Community session.
+     * Runs when the profile screen opens; a failed lookup keeps the
+     * cached name/avatar and the screen falls back to the account id.
+     */
+    private fun refreshProfile() {
+        if (profileJob?.isActive == true) return
+        profileJob = viewModelScope.launch {
+            val current = app.container.settingsStore.current()
+            val credentials = current.credentials
+            if (!credentials.isValid) return@launch
+            val profile = runCatching {
+                app.container.api.fetchProfile(credentials, current.proxy)
+            }.getOrNull() ?: return@launch
+            if (profile.name.isBlank() && profile.avatarUrl.isBlank()) return@launch
+            val latest = app.container.settingsStore.current()
+            // The account may have changed while the request was in flight.
+            if (latest.credentials.userId != credentials.userId ||
+                latest.credentials.serviceToken != credentials.serviceToken
+            ) return@launch
+            app.container.settingsStore.save(
+                latest.copy(
+                    profileName = profile.name.ifBlank { latest.profileName },
+                    profileAvatarUrl = profile.avatarUrl.ifBlank { latest.profileAvatarUrl },
+                    profileUserId = credentials.userId,
+                ),
+            )
+        }
+    }
+
+
+    /** Clears the saved Mi session and everything tied to that account. */
+    private fun signOut() {
+        viewModelScope.launch {
+            val current = app.container.settingsStore.current()
+            app.container.settingsStore.save(
+                current.copy(
+                    credentials = Credentials(
+                        versionName = current.credentials.versionName,
+                        versionCode = current.credentials.versionCode,
+                    ),
+                    profileName = "",
+                    profileAvatarUrl = "",
+                    profileUserId = "",
+                    accountVerdict = com.miunlock.app.domain.AccountVerdict.UNKNOWN,
+                    accountStatusMessage = "",
+                    accountDeadline = "",
+                    accountDeadlineEpochMs = 0L,
+                    accountStatusCheckedAt = 0L,
+                    accountStatusUserId = "",
+                    bindTimeEpochMs = 0L,
+                    savedAccounts = current.savedAccounts.filter {
+                        it.key != current.credentials.userId &&
+                            it.key != current.credentials.deviceId
+                    },
+                ),
+            )
+            drafts.value = DraftState()
+            DebugLog.add("Mi Account signed out from profile")
+        }
+    }
+
+
+    /** Makes a saved account the active one everywhere, then re-checks it. */
+    private fun switchAccount(key: String) {
+        viewModelScope.launch {
+            val current = app.container.settingsStore.current()
+            val account = current.savedAccounts.firstOrNull { it.key == key }
+                ?: return@launch
+            app.container.settingsStore.save(
+                current.copy(
+                    credentials = Credentials(
+                        serviceToken = account.serviceToken,
+                        deviceId = account.deviceId,
+                        versionName = account.versionName,
+                        versionCode = account.versionCode,
+                        userId = account.userId,
+                    ),
+                    profileName = account.profileName,
+                    profileAvatarUrl = account.profileAvatarUrl,
+                    profileUserId = account.userId,
+                    accountVerdict = com.miunlock.app.domain.AccountVerdict.UNKNOWN,
+                    accountStatusMessage = "",
+                    accountDeadline = "",
+                    accountDeadlineEpochMs = 0L,
+                    accountStatusCheckedAt = 0L,
+                    accountStatusUserId = "",
+                    bindTimeEpochMs = 0L,
+                ),
+            )
+            drafts.value = DraftState()
+            refreshProfile()
+            refreshAccountStatus()
+        }
+    }
+
+    private fun removeAccount(key: String) {
+        viewModelScope.launch {
+            val current = app.container.settingsStore.current()
+            if (key == current.credentials.userId ||
+                key == current.credentials.deviceId
+            ) {
+                signOut()
+                return@launch
+            }
+            app.container.settingsStore.save(
+                current.copy(
+                    savedAccounts = current.savedAccounts.filter { it.key != key },
+                ),
+            )
+        }
+    }
+
+    private var updateJob: kotlinx.coroutines.Job? = null
+
+    /** Silent launch check is throttled to once a day; manual always runs. */
+    private fun checkUpdate(manual: Boolean) {
+        if (updateJob?.isActive == true) return
+        updateJob = viewModelScope.launch {
+            runCatching { checkUpdateInner(manual) }
+        }
+    }
+
+    private suspend fun checkUpdateInner(manual: Boolean) {
+            val current = app.container.settingsStore.current()
+            val now = System.currentTimeMillis()
+            if (!manual && now - current.lastUpdateCheckMs < 24 * 3_600_000L) {
+                return
+            }
+            val release = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.miunlock.app.data.UpdateChecker.fetchLatest()
+            }
+            val latest = app.container.settingsStore.current()
+            val message = when {
+                release == null ->
+                    if (manual) "No release found yet, or network failed." else latest.updateStatusMessage
+                com.miunlock.app.data.UpdateChecker.isNewer(
+                    release.tag, com.miunlock.app.BuildConfig.VERSION_NAME,
+                ) -> "Update available: ${release.tag}"
+                else -> "You are on the latest version (${com.miunlock.app.BuildConfig.VERSION_NAME})."
+            }
+            app.container.settingsStore.save(
+                latest.copy(
+                    lastUpdateCheckMs = now,
+                    latestReleaseTag = release?.tag ?: latest.latestReleaseTag,
+                    latestReleaseUrl = release?.url ?: latest.latestReleaseUrl,
+                    updateStatusMessage = message,
+                ),
+            )
     }
 
     private fun saveCredentials() = viewModelScope.launch {

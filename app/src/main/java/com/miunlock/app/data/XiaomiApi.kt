@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.ceil
 import kotlin.math.sqrt
 
-class XiaomiApi(baseUrl: String = "https://sgp-api.buy.mi.com") {
+class XiaomiApi(private val baseUrl: String = "https://sgp-api.buy.mi.com") {
     private val stateUrl = "$baseUrl/bbs/api/global/user/bl-switch/state"
     /** Пустой ответ без сессии и базы: его время — почти чистый путь по сети. */
     private val pingUrl = "$baseUrl/"
@@ -60,6 +60,84 @@ class XiaomiApi(baseUrl: String = "https://sgp-api.buy.mi.com") {
             }
             parseState(JSONObject(raw))
         }
+    }
+
+
+    /**
+     * Best-effort profile lookup with the saved Mi Community session.
+     *
+     * Xiaomi does not document a profile endpoint for this session, so a
+     * few community paths are tried and the answer is scanned for the
+     * usual name/avatar fields (the thread feed calls them author_name
+     * and head_url). Any failure just returns an empty profile and the
+     * UI falls back to the account id.
+     */
+    suspend fun fetchProfile(
+        credentials: Credentials,
+        proxy: ProxySettings = ProxySettings(),
+    ): MiProfile = withContext(Dispatchers.IO) {
+        val paths = listOf(
+            "/bbs/api/global/user/info",
+            "/bbs/api/global/user/profile",
+            "/bbs/api/global/user/me",
+            "/bbs/api/global/user/detail",
+            "/bbs/api/global/user/bl-switch/state",
+        )
+        for (path in paths) {
+            val profile = runCatching {
+                val request = Request.Builder()
+                    .url(baseUrl + path)
+                    .headers(credentials)
+                    .get()
+                    .build()
+                client(proxy).newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val raw = response.body?.string().orEmpty()
+                    if (raw.isBlank()) return@use null
+                    parseProfile(JSONObject(raw))
+                }
+            }.getOrNull()
+            if (profile != null && (profile.name.isNotBlank() || profile.avatarUrl.isNotBlank())) {
+                DebugLog.add("profile: name/avatar loaded from $path")
+                return@withContext profile
+            }
+        }
+        DebugLog.add("profile: no name/avatar in community answers, keeping cache")
+        MiProfile()
+    }
+
+    private fun parseProfile(root: JSONObject): MiProfile {
+        var name = ""
+        var avatar = ""
+        fun visit(value: Any?) {
+            when (value) {
+                is JSONObject -> {
+                    val keys = value.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        val item = value.opt(key)
+                        if (item is String && item.isNotBlank()) {
+                            when (key) {
+                                "author_name", "nickname", "nick_name", "user_name",
+                                "username", "name", "miliaoNick" ->
+                                    if (name.isBlank()) name = item.trim()
+                                "head_url", "avatar_url", "avatar", "icon",
+                                "headUrl", "miliaoIcon", "profile_photo" ->
+                                    if (avatar.isBlank() && item.startsWith("http")) {
+                                        avatar = item.trim()
+                                    }
+                            }
+                        }
+                        visit(item)
+                    }
+                }
+                is org.json.JSONArray -> {
+                    for (i in 0 until value.length()) visit(value.opt(i))
+                }
+            }
+        }
+        visit(root)
+        return MiProfile(name = name, avatarUrl = avatar)
     }
 
     /**
@@ -386,4 +464,10 @@ data class DelayCheck(
     val recommendedDelayMs: Int,
     val averageRttMs: Int,
     val samplesMs: List<Int>,
+)
+
+/** Name and avatar of the signed-in Mi Community account, when Xiaomi shares them. */
+data class MiProfile(
+    val name: String = "",
+    val avatarUrl: String = "",
 )

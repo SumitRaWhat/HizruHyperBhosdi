@@ -83,7 +83,7 @@ internal fun UnlockScreenContent(
     onLanguage: (String) -> Unit,
     onLogout: () -> Unit,
     onGitHub: () -> Unit,
-    onForum: () -> Unit,
+    onTelegram: () -> Unit,
 ) {
     var showConsole by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -125,7 +125,7 @@ internal fun UnlockScreenContent(
                         onConsole = { showConsole = true },
                         onSettings = { showSettings = true },
                         onGitHub = onGitHub,
-                        onForum = onForum,
+                        onTelegram = onTelegram,
                     )
                 }
                 LazyColumn(

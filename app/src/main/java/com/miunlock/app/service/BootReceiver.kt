@@ -15,8 +15,12 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val app = context.applicationContext as MiUnlockApp
-                if (app.container.settingsStore.shouldResume()) UnlockService.start(context)
+                runCatching {
+                    val app = context.applicationContext as MiUnlockApp
+                    if (app.container.settingsStore.shouldResume()) UnlockService.start(context)
+                }
+                runCatching { AutoRetryScheduler.restore(context) }
+                runCatching { QuotaReminderScheduler.sync(context) }
             } finally {
                 pending.finish()
             }

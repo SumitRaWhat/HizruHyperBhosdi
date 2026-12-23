@@ -127,7 +127,7 @@ object DebugLog {
             "time" to Instant.now().atZone(ZoneId.systemDefault()).format(stampFormat),
             "events" to _events.value.size.toString(),
         )
-        return buildLogText(header, _events.value, authDump)
+        return redactSecrets(buildLogText(header, _events.value, authDump))
     }
 
     /**
@@ -140,7 +140,7 @@ object DebugLog {
         authDump: String = "",
         zone: ZoneId = ZoneId.systemDefault(),
     ): String = buildString {
-        appendLine("=== MiUnlockApp log ===")
+        appendLine("=== HyperBhosdi log ===")
         header.forEach { (key, value) -> appendLine("$key: $value") }
         if (authDump.isNotBlank()) {
             appendLine("--- auth dump ---")
@@ -152,6 +152,30 @@ object DebugLog {
             val time = event.time.atZone(zone).format(timeFormat)
             appendLine("$time ${event.level.letter} ${event.tag.label.padEnd(4)} ${event.message}")
         }
+    }
+
+    /**
+     * Last line of defence for shared logs: mask anything that looks
+     * like a token/cookie value, even if some call site logged it raw.
+     * AuthDump already masks its fields; this catches the rest.
+     */
+    internal fun redactSecrets(text: String): String {
+        var out = text
+        // key=value pairs for known secret-bearing keys
+        out = Regex(
+            """(?i)(serviceToken|passToken|ssecurity|device\.token|apply\.token|unlock\.ssecurity|token|cookie|password)(\s*[=:]\s*)([^\s;,]+)""",
+        ).replace(out) { m ->
+            val value = m.groupValues[3]
+            if (value.length <= 8 || value.all { it.isDigit() }) {
+                m.value
+            } else {
+                m.groupValues[1] + m.groupValues[2] + "<redacted:${value.length}>"
+            }
+        }
+        // Cookie header style: name=longvalue; pairs with long opaque values
+        out = Regex("""([A-Za-z_][A-Za-z0-9_]*)=([A-Za-z0-9_\-+/]{40,}={0,2})""")
+            .replace(out) { m -> m.groupValues[1] + "=<redacted:${m.groupValues[2].length}>" }
+        return out
     }
 
     /** Время события для отрисовки в консоли. */

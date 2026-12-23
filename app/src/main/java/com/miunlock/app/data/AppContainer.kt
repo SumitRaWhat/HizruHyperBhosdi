@@ -12,4 +12,6 @@ class AppContainer(context: Context) {
     val unlockStore = UnlockStore(context)
     /** Обновление сервисной сессии: токен unlock-домена живёт около часа. */
     val sessionRefresher = SessionRefresher(context, unlockStore)
+    /** Authoritative account status (granted/quota/waiting) for UI + service. */
+    val accountStatus = AccountStatusRepository(this)
 }

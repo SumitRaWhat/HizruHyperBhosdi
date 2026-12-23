@@ -523,6 +523,6 @@ fun UnlockScreen(onBack: () -> Unit, onLanguage: (String) -> Unit = {}) {
         onLanguage = onLanguage,
         onLogout = vm::logout,
         onGitHub = { openLink(context, REPO_URL) },
-        onForum = { openLink(context, FORUM_URL) },
+        onTelegram = { openLink(context, TELEGRAM_URL) },
     )
 }

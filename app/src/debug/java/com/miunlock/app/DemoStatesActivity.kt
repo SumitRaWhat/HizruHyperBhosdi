@@ -87,7 +87,7 @@ class DemoStatesActivity : ComponentActivity() {
                             onLanguage = { language = it },
                             onLogout = {},
                             onGitHub = {},
-                            onForum = {},
+                            onTelegram = {},
                         )
                         Box(Modifier.align(Alignment.BottomCenter)) {
                             DemoBar(

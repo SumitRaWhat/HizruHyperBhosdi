@@ -69,6 +69,8 @@ import com.miunlock.app.domain.defaultLanguage
 import com.miunlock.app.service.QrLoginService
 import com.miunlock.app.ui.pickLang
 import com.miunlock.app.ui.theme.MiOrange
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.miunlock.app.domain.UserSettings
 import com.miunlock.app.ui.theme.MiUnlockTheme
 import com.miunlock.app.unlock.UnlockApi
 import java.util.UUID
@@ -117,7 +119,9 @@ class MiLoginActivity : ComponentActivity() {
         codeSent = savedInstanceState?.getBoolean("codeSent") ?: false
         retryMethod = savedInstanceState?.getString("retryMethod")
         setContent {
-            MiUnlockTheme {
+            val settings by (application as MiUnlockApp).container.settingsStore.settings
+                .collectAsStateWithLifecycle(initialValue = UserSettings())
+            MiUnlockTheme(appearance = settings.theme, dynamicColor = settings.dynamicColor, themeMode = settings.themeMode, fontSize = settings.fontSize) {
                 BackHandler(enabled = qrMode) { cancelQr() }
                 if (qrMode) {
                     QrLoginScreen(

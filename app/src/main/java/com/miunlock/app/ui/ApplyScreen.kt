@@ -190,7 +190,7 @@ fun MiUnlockScreen(state: AppState, dispatch: (AppIntent) -> Unit, onHome: () ->
                         onConsole = { showConsole = true },
                         onSettings = { showSettings = true },
                         onGitHub = { openLink(context, REPO_URL) },
-                        onForum = { openLink(context, FORUM_URL) },
+                        onTelegram = { openLink(context, TELEGRAM_URL) },
                     )
                 }
                 LazyColumn(

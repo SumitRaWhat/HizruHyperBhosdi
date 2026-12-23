@@ -4,14 +4,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- open shackle, swung up on the left hinge -->
+    <path android:strokeColor="#FFB780" android:strokeWidth="6"
+        android:fillColor="#00000000" android:strokeLineCap="round"
+        android:pathData="M40,52 V40 a14,14 0 0 1 27,-4" />
     <!-- padlock body -->
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M38,50 h32 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-32 a4,4 0 0 1 -4,-4 v-20 a4,4 0 0 1 4,-4 z" />
-    <!-- shackle (open) -->
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5" android:fillColor="#00000000"
-        android:strokeLineCap="round"
-        android:pathData="M42,50 v-8 a12,12 0 0 1 24,0" />
-    <!-- keyhole: круг и ножка перекрываются, чтобы не было стыка -->
-    <path android:fillColor="#FF6900" android:pathData="M54,58 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
-    <path android:fillColor="#FF6900" android:pathData="M52.5,60 h3 l1.8,10 h-6.6 z" />
+    <path android:fillColor="#FF6900"
+        android:pathData="M34,52 h40 a5,5 0 0 1 5,5 v20 a5,5 0 0 1 -5,5 h-40 a5,5 0 0 1 -5,-5 v-20 a5,5 0 0 1 5,-5 z" />
+    <!-- keyhole -->
+    <path android:fillColor="#17110D"
+        android:pathData="M54,61 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+    <path android:fillColor="#17110D"
+        android:pathData="M52.4,63.5 h3.2 l2,11 h-7.2 z" />
 </vector>

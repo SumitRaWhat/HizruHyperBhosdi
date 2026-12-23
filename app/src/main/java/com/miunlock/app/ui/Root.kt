@@ -15,7 +15,7 @@ import com.miunlock.app.data.DebugLog
 import com.miunlock.app.domain.AppState
 
 /** Экраны приложения. Стартовый — выбор режима. */
-private enum class Screen { HOME, APPLY, UNLOCK }
+private enum class Screen { HOME, APPLY, UNLOCK, PROFILE, GUIDE }
 
 /** Открывает ссылку в браузере. Нет браузера — молча ничего не делаем. */
 internal fun openLink(context: android.content.Context, url: String) {
@@ -25,10 +25,10 @@ internal fun openLink(context: android.content.Context, url: String) {
 }
 
 /** Адрес репозитория: один на всё приложение, чтобы ссылки не расходились. */
-internal const val REPO_URL = "https://github.com/Matvel007/MiUnlockApp"
+internal const val REPO_URL = "https://github.com/SumitRaWhat/HizruHyperBhosdi"
 
-/** Тема приложения на 4PDA: туда идут тестеры. */
-internal const val FORUM_URL = "https://4pda.to/forum/index.php?showtopic=1124335"
+/** Sumit's Telegram channel. */
+internal const val TELEGRAM_URL = "https://t.me/HizruModules"
 
 /**
  * Точка входа навигации. Режимы независимы: у каждого своё состояние
@@ -48,6 +48,8 @@ fun RootScreen(state: AppState, dispatch: (AppIntent) -> Unit) {
                 Screen.HOME -> "home"
                 Screen.APPLY -> "apply"
                 Screen.UNLOCK -> "unlock"
+                Screen.PROFILE -> "profile"
+                Screen.GUIDE -> "guide"
             },
         )
         DebugLog.setLanguage(language)
@@ -56,10 +58,23 @@ fun RootScreen(state: AppState, dispatch: (AppIntent) -> Unit) {
     when (screen) {
         Screen.HOME -> HomeScreen(
             version = BuildConfig.VERSION_NAME,
+            state = state,
+            dispatch = dispatch,
             onApply = { screen = Screen.APPLY },
             onUnlock = { screen = Screen.UNLOCK },
+            onProfile = { screen = Screen.PROFILE },
+            onGuide = { screen = Screen.GUIDE },
             onGitHub = { openLink(context, REPO_URL) },
-            onForum = { openLink(context, FORUM_URL) },
+            onTelegram = { openLink(context, TELEGRAM_URL) },
+        )
+        Screen.GUIDE -> GuideScreen(state, dispatch, onBack = { screen = Screen.HOME })
+        Screen.PROFILE -> ProfileScreen(
+            state = state,
+            dispatch = dispatch,
+            onBack = { screen = Screen.HOME },
+            onGuide = { screen = Screen.GUIDE },
+            onGitHub = { openLink(context, REPO_URL) },
+            onTelegram = { openLink(context, TELEGRAM_URL) },
         )
         Screen.APPLY -> MiUnlockScreen(
             state = state,

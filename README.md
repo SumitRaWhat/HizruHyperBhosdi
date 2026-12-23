@@ -1,20 +1,37 @@
 <div align="center">
 
-# MiUnlockApp
+# HyperBhosdi
 
-**A companion for applying to unlock a Xiaomi bootloader and for unlocking it straight from a phone.**
+**Automatically applies for HyperOS bootloader unlock permission at the exact quota reset time (00:00 Beijing time / 9:30 PM IST), so you do not have to fight the daily limit manually.**
 
-[![Русский](https://img.shields.io/badge/README-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-ff6900)](README_RU.md)
-[![Українська](https://img.shields.io/badge/README-%D0%A3%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0-ff6900)](README_UK.md)
-[![简体中文](https://img.shields.io/badge/README-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-ff6900)](README_ZH.md)
-[![Version](https://img.shields.io/badge/version-1.6-ff6900)](https://github.com/Matvel007/MiUnlockApp/releases)
+[![Version](https://img.shields.io/badge/version-1.6.1-ff6900)](https://github.com/SumitRaWhat/HizruHyperBhosdi/releases)
 
 </div>
 
 > [!IMPORTANT]
-> MiUnlockApp is an independent app and is not affiliated with Xiaomi. It helps prepare and send the standard application, but Xiaomi decides whether to grant access.
->
-> **Translation note:** the English interface and this English README are **machine-translated** and may contain inaccuracies.
+> HyperBhosdi is an independent app and is not affiliated with Xiaomi. It helps prepare and send the standard application, but Xiaomi decides whether to grant access.
+
+Sign in with your Xiaomi account, tap Start, and the app sends the unlock
+application the moment the daily quota opens. It can also unlock a phone
+connected over an OTG cable, with no computer needed.
+
+## Features
+
+- **Automatic application** at the exact quota reset (00:00 Beijing / 9:30 PM IST), with connection warm-up and clock sync against Xiaomi servers
+- **True account status** — checks the real permission state after every attempt, so a "quota limit reached" reply no longer hides a granted permission
+- **Quota reset countdown** on the home screen and as a home-screen widget, plus a reminder notification 10 minutes before the quota opens
+- **Waiting period countdown** showing when the phone becomes eligible to unlock
+- **Auto-retry next day** when the daily quota is already full
+- **Eligibility checker** — account age, sign-in and permission state before you apply
+- **Profile section** with Mi account sign-in, name/photo (with manual edit and Telegram username photo options), and up to 3 saved accounts you can switch between
+- **Application history and stats** — every attempt, its result, total tries and days
+- **Share result card** when permission is granted
+- **Guide and FAQ** — binding, waiting period rules, backup checklist and common errors
+- **Device info card** — model, HyperOS version and bootloader state
+- **Themes** — M3 Expressive (default), Mi Orange, Material You and AMOLED Black, with dynamic color, light/dark mode and font size options
+- **Bootloader unlock over OTG** — unlock a connected phone without a computer
+- **Update checker**, result notifications, haptic feedback and one-tap debug log export
+- Telegram channel button in the header: [HizruModules](https://t.me/HizruModules)
 
 ## Screenshots
 
@@ -59,7 +76,7 @@ Application mode:
 
 1. Download the latest APK from **Releases**.
 2. Allow installation from the app you used to download the file.
-3. Install and open MiUnlockApp.
+3. Install and open HyperBhosdi.
 
 ## Compatibility
 
@@ -188,14 +205,16 @@ Advance formulas:
 
 ## Community
 
-Questions, test builds and feedback live in the [4PDA thread](https://4pda.to/forum/index.php?showtopic=1124335). The app has a 4PDA button in the header that opens it.
+Questions, test builds and feedback live in the [HizruModules Telegram channel](https://t.me/HizruModules). The app has a Telegram button in the header that opens it.
 
 ## License
 
 This project is available under the [MIT License](LICENSE).
 
-<div align="center">
+## Credits
 
-Made for Android with ChatGPT 5.6 Terra and DeepSeek-V4.1 Flash ❤️
+HyperBhosdi is maintained by **Sumit Rawat** ([@SumitRaWhat](https://t.me/SumitRaWhat)).
 
-</div>
+Based on [MiUnlockApp](https://github.com/Matvel007/MiUnlockApp) by Matvel007.
+The original project and its contributors made the core unlock flow possible;
+see the in-app Special Thanks section for the full list.

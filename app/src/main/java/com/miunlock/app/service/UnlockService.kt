@@ -14,7 +14,6 @@ import androidx.core.content.ContextCompat
 import com.miunlock.app.MainActivity
 import com.miunlock.app.MiUnlockApp
 import com.miunlock.app.R
-import com.miunlock.app.data.AuthDump
 import com.miunlock.app.data.ClockAnchor
 import com.miunlock.app.data.DebugLog
 import com.miunlock.app.data.LogTag
@@ -32,8 +31,6 @@ import com.miunlock.app.domain.defaultLanguage
 import com.miunlock.app.ui.pickLang
 import com.miunlock.app.ui.Ukrainian
 import com.miunlock.app.unlock.AccountStatus
-import com.miunlock.app.unlock.AccountStatusChecker
-import com.miunlock.app.unlock.UnlockApi
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -124,6 +121,7 @@ class UnlockService : Service() {
 
         publish(RunPhase.CHECKING, "Проверяю состояние аккаунта…")
         val status = accountStatus(settings)
+        container.accountStatus.store(settings, status)
         val statusMessage = status.message
         if (checkOnly) {
             publish(if (status.granted) RunPhase.SUCCESS else RunPhase.IDLE, statusMessage)
@@ -228,7 +226,60 @@ class UnlockService : Service() {
                 clock.nanosUntil(target)
             }
         }
-        val result = followUp(resendQuickly(first, midnight, target), target)
+        var result = followUp(resendQuickly(first, midnight, target), target)
+        // Authoritative verdict: fresh state check after every attempt.
+        // Xiaomi often says "quota limit" even when permission was
+        // granted, so the apply response alone never decides the status.
+        publish(RunPhase.CHECKING, "Проверяю фактический статус аккаунта…", target)
+        val after = statusAfterSend()
+        if (after != null) {
+            val quotaFull = !after.granted && result.code == CODE_LIMIT
+            container.accountStatus.store(
+                container.settingsStore.current(), after, quotaFull = quotaFull,
+            )
+            if (after.granted && !result.successful) {
+                result = ApplyResult(
+                    code = 1,
+                    message = "Доступ успешно получен! (Xiaomi вернул ответ о лимите, но доступ активирован)",
+                    serverTime = result.serverTime,
+                    successful = true,
+                )
+            }
+            val latest = container.settingsStore.current()
+            when {
+                after.granted -> AutoRetryScheduler.cancel(this)
+                quotaFull && latest.autoRetryNextDay -> AutoRetryScheduler.schedule(this)
+            }
+        } else {
+            // Could not verify: never present "quota reached" as final.
+            val latest = container.settingsStore.current()
+            container.settingsStore.save(
+                latest.copy(
+                    accountVerdict = com.miunlock.app.domain.AccountVerdict.UNVERIFIED,
+                    accountStatusCheckedAt = System.currentTimeMillis(),
+                ),
+            )
+            if (result.code == CODE_LIMIT && latest.autoRetryNextDay) {
+                AutoRetryScheduler.schedule(this)
+            }
+        }
+        // History + stats: one record per finished attempt, with the
+        // authoritative verdict when the state check answered.
+        runCatching {
+            val latest = container.settingsStore.current()
+            val verdict = when {
+                after?.granted == true ->
+                    com.miunlock.app.domain.AccountVerdict.GRANTED
+                after != null -> latest.accountVerdict
+                result.successful -> com.miunlock.app.domain.AccountVerdict.GRANTED
+                result.code == CODE_LIMIT ->
+                    com.miunlock.app.domain.AccountVerdict.QUOTA_FULL
+                else -> com.miunlock.app.domain.AccountVerdict.UNVERIFIED
+            }
+            container.settingsStore.recordAttempt(
+                latest.credentials.userId, verdict,
+            )
+        }
         val phase = if (result.successful) RunPhase.SUCCESS else RunPhase.ERROR
         // Коды 2 и 3 — «повторите позже»/«лимит»: это не отказ, разрешение
         // на сервере могло быть выдано, поэтому показываем окно с подсказкой.
@@ -359,37 +410,9 @@ class UnlockService : Service() {
         null
     }
 
-    /**
-     * Статус аккаунта по приоритету источников: сначала unlock-сервер по
-     * сохранённому токену (он же называет часы), затем Mi Community.
-     */
-    private suspend fun accountStatus(settings: UserSettings): AccountStatus {
-        val stored = container.unlockStore.session()
-        // Перед запросом обновляем cookies: токен живёт около часа, и с
-        // истёкшим сервер отвечает 401.
-        val session = if (stored.isValid) {
-            container.sessionRefresher.refresh(stored)
-        } else {
-            stored
-        }
-        val saved = container.unlockStore.deviceToken()
-        // Токен от другого аккаунта даст ответ про чужое устройство.
-        val usable = if (saved != null && saved.uid.isNotBlank() && session.isValid &&
-            saved.uid != session.userId
-        ) {
-            DebugLog.add("токен от uid ${saved.uid}, сессия ${session.userId} — беру Mi Community")
-            null
-        } else {
-            saved
-        }
-        if (session.isValid && usable != null) {
-            DebugLog.setAuthDump(AuthDump.forUnlock(session, usable, container.unlockStore.proxy()))
-        }
-        val checker = AccountStatusChecker.create(container.api, UnlockApi(container.unlockStore.proxy()))
-        return retryNetwork {
-            checker.check(settings.credentials, settings.proxy, session, usable)
-        }
-    }
+    /** Статус аккаунта: unlock-сервер по токену, затем Mi Community. */
+    private suspend fun accountStatus(settings: UserSettings): AccountStatus =
+        retryNetwork { container.accountStatus.check(settings) }
 
     private suspend fun <T> retryNetwork(block: suspend () -> T): T {
         var attempt = 0
@@ -482,11 +505,11 @@ class UnlockService : Service() {
             .setContentIntent(openAppIntent())
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
-        notifications.notify(
-            if (statusNotificationsEnabled) STATUS_NOTIFICATION_ID else RESULT_NOTIFICATION_ID,
-            notification,
-        )
-        if (statusNotificationsEnabled) notifications.notify(STATUS_INDICATOR_NOTIFICATION_ID, notification)
+        // Result notifications follow the user's notification setting.
+        if (statusNotificationsEnabled) {
+            notifications.notify(STATUS_NOTIFICATION_ID, notification)
+            notifications.notify(STATUS_INDICATOR_NOTIFICATION_ID, notification)
+        }
         if (vibrationEnabled) {
             getSystemService(Vibrator::class.java)?.vibrate(
                 VibrationEffect.createWaveform(longArrayOf(0, 90, 70, 180), -1)

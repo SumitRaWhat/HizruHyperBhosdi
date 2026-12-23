@@ -6,6 +6,10 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,11 +30,20 @@ class MainActivity : ComponentActivity() {
         }
         hideStatusBars()
         setContent {
-            MiUnlockTheme {
-                val vm: MainViewModel = viewModel()
-                val state by vm.state.collectAsStateWithLifecycle()
+            val vm: MainViewModel = viewModel()
+            val state by vm.state.collectAsStateWithLifecycle()
+            MiUnlockTheme(appearance = state.settings.theme, dynamicColor = state.settings.dynamicColor, themeMode = state.settings.themeMode, fontSize = state.settings.fontSize) {
                 CompositionLocalProvider(LocalLanguage provides state.settings.language) {
-                    RootScreen(state, vm::dispatch)
+                    var showSplash by remember { mutableStateOf(true) }
+                    LaunchedEffect(Unit) {
+                        kotlinx.coroutines.delay(900)
+                        showSplash = false
+                    }
+                    if (showSplash) {
+                        com.miunlock.app.ui.SplashScreen()
+                    } else {
+                        RootScreen(state, vm::dispatch)
+                    }
                 }
             }
         }
@@ -42,9 +55,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun hideStatusBars() {
+        runCatching {
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.statusBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
         }
     }
 }

@@ -151,8 +151,23 @@ fun SettingsScreen(
                             SectionTitle("01", tr("ЯЗЫК", "LANGUAGE", "语言"))
                             LanguagePicker(state.settings.language) { dispatch(AppIntent.SetLanguage(it)) }
                         }
+                        AppearanceCard(state, dispatch)
                         SettingsCard(state, dispatch, onBatterySettings, onNotificationSettings)
                         ProxyCard(state, dispatch)
+                        SketchCard {
+                            SectionTitle("05", tr("ЖУРНАЛ", "DEBUG LOG", "日志"))
+                            Text(
+                                tr(
+                                    "Поделитесь журналом, если что-то не работает. Токены из него удаляются.",
+                                    "Share the log if something does not work. Tokens are removed from it.",
+                                    "如遇问题可分享日志，令牌会被移除。",
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            LogExportButton()
+                        }
                     }
                     Text(
                         "${tr("Версия", "Version", "版本")} ${BuildConfig.VERSION_NAME}",
@@ -175,11 +190,47 @@ private fun SettingsCard(
     onBatterySettings: () -> Unit,
     onNotificationSettings: () -> Unit,
 ) {
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
     SketchCard {
-        SectionTitle("02", tr("НАДЕЖНОСТЬ", "RELIABILITY", "后台保活"))
+        SectionTitle("03", tr("НАДЕЖНОСТЬ", "RELIABILITY", "后台保活"))
         ToggleRow(tr("Автовосстановление после перезагрузки", "Resume after reboot", "重启后自动恢复等待"), state.settings.autoResume) { dispatch(AppIntent.SetAutoResume(it)) }
         ToggleRow(tr("Вибрация результата", "Vibrate on result", "出结果时震动提醒"), state.settings.vibration) { dispatch(AppIntent.SetVibration(it)) }
-        ToggleRow(tr("Статус и кнопка остановки в уведомлениях", "Status and stop button in notifications", "通知栏显示状态与停止按钮"), state.settings.statusNotifications) { dispatch(AppIntent.SetStatusNotifications(it)) }
+        ToggleRow(tr("Статус и кнопка остановки в уведомлениях", "Status and stop button in notifications", "通知栏显示状态与停止按钮"), state.settings.statusNotifications) {
+            dispatch(AppIntent.SetStatusNotifications(it))
+            if (it && Build.VERSION.SDK_INT >= 33) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        ToggleRow(
+            tr(
+                "Автоповтор на следующий день при исчерпанной квоте",
+                "Auto-retry next day if quota is full",
+                "配额用完时次日自动重试",
+            ),
+            state.settings.autoRetryNextDay,
+        ) { dispatch(AppIntent.SetAutoRetryNextDay(it)) }
+        ToggleRow(
+            tr(
+                "Напоминание за 10 минут до сброса квоты (21:20 IST)",
+                "Remind me 10 minutes before quota reset (9:20 PM IST)",
+                "配额重置前 10 分钟提醒",
+            ),
+            state.settings.quotaReminder,
+        ) {
+            dispatch(AppIntent.SetQuotaReminder(it))
+            if (it && Build.VERSION.SDK_INT >= 33) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        if (state.settings.autoRetryNextDay && state.settings.nextRetryEpochMs > System.currentTimeMillis()) {
+            Text(
+                "Next auto-retry: " + formatDateTimeMs(state.settings.nextRetryEpochMs),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+        }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
@@ -214,7 +265,7 @@ private fun ProxyCard(state: AppState, dispatch: (AppIntent) -> Unit) {
         else -> MaterialTheme.colorScheme.secondary
     }
     SketchCard {
-        SectionTitle("03", tr("ПРОКСИ ДЛЯ ЗАЯВКИ", "APPLICATION PROXY", "申请代理"))
+        SectionTitle("04", tr("ПРОКСИ ДЛЯ ЗАЯВКИ", "APPLICATION PROXY", "申请代理"))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ProxyTypeButton(tr("ВЫКЛ", "OFF", "关闭"), proxy.type == ProxyType.NONE, Modifier.weight(1f)) {
                 dispatch(AppIntent.SetProxyType(ProxyType.NONE))
