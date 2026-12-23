@@ -80,10 +80,11 @@ And once permission is granted and the waiting period is over, you don't even ne
 ## 📸 Screenshots
 
 <div align="center">
-  <img src="Screenshots/home.jpg" width="170" alt="Home — account status and unlock application">
-  <img src="Screenshots/home-scroll.jpg" width="170" alt="Quota countdown and device info">
-  <img src="Screenshots/profile.jpg" width="170" alt="Profile and saved accounts">
-  <img src="Screenshots/profile-appearance.jpg" width="170" alt="Appearance themes and about">
+
+| <img src="Screenshots/home.jpg" width="220" alt="Home"> | <img src="Screenshots/home-scroll.jpg" width="220" alt="Quota reset and device info"> |
+|:---:|:---:|
+| <img src="Screenshots/profile.jpg" width="220" alt="Profile"> | <img src="Screenshots/profile-appearance.jpg" width="220" alt="Appearance and about"> |
+
 </div>
 
 ---
