@@ -7,7 +7,7 @@ plugins {
 
 import java.util.Properties
 
-val appVersionName = "1.6.1"
+val appVersionName = "1.6.2"
 
 val releaseProperties = Properties()
 val releasePropertiesFile = rootProject.file("key/release.properties")
@@ -29,7 +29,7 @@ android {
         applicationId = "com.miunlock.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 78
+        versionCode = 79
         versionName = appVersionName
         vectorDrawables { useSupportLibrary = true }
         // ARM для телефонов и x86_64 для Chromebook (ARCVM). Переопределить

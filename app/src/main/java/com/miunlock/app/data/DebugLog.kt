@@ -140,7 +140,7 @@ object DebugLog {
         authDump: String = "",
         zone: ZoneId = ZoneId.systemDefault(),
     ): String = buildString {
-        appendLine("=== HyperBhosdi log ===")
+        appendLine("=== HizruQuotaUnlock log ===")
         header.forEach { (key, value) -> appendLine("$key: $value") }
         if (authDump.isNotBlank()) {
             appendLine("--- auth dump ---")

@@ -68,7 +68,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .systemBarsPadding(),
         ) {
-            AppTopBar(title = "HyperBhosdi") {
+            AppTopBar(title = "HizruQuotaUnlock") {
                 TelegramButton(onClick = onTelegram)
                 GithubButton(onClick = onGitHub)
                 ProfileButton(

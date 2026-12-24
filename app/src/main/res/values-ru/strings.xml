@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">HyperBhosdi</string>
+    <string name="app_name">HizruQuotaUnlock</string>
     <string name="channel_status_name">Статус заявки</string>
     <string name="channel_status_desc">Показывает текущий статус ожидания подачи заявки</string>
     <string name="channel_result_name">Результат заявки</string>

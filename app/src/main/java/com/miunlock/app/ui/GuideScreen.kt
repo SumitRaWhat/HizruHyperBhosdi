@@ -175,7 +175,7 @@ fun GuideScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "HyperBhosdi by Sumit Rawat.",
+                    "HizruQuotaUnlock by Sumit Rawat.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
                     fontWeight = FontWeight.Bold,

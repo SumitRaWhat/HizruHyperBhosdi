@@ -105,7 +105,7 @@ object QuotaReminderScheduler {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Quota resets in 10 minutes")
             .setContentText(
-                "Open HyperBhosdi, sign in and tap Start before 9:30 PM IST.",
+                "Open HizruQuotaUnlock, sign in and tap Start before 9:30 PM IST.",
             )
             .setContentIntent(open)
             .setAutoCancel(true)

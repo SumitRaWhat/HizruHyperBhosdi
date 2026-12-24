@@ -263,7 +263,7 @@ fun shareGrantedCard(context: Context) {
         val white = android.graphics.Color.WHITE
         val soft = android.graphics.Color.rgb(255, 226, 204)
         text("🔓", 330f, 190f, white)
-        text("HyperBhosdi", 520f, 92f, white, bold = true)
+        text("HizruQuotaUnlock", 520f, 92f, white, bold = true)
         text("Bootloader Unlock", 680f, 76f, soft, bold = true)
         text("Permission Granted 🎉", 780f, 76f, white, bold = true)
         text(formatDateTimeMs(System.currentTimeMillis()), 900f, 52f, soft)
@@ -282,7 +282,7 @@ fun shareGrantedCard(context: Context) {
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(
                 Intent.EXTRA_TEXT,
-                "Bootloader unlock permission granted with HyperBhosdi 🔓 " +
+                "Bootloader unlock permission granted with HizruQuotaUnlock 🔓 " +
                     "t.me/HizruModules",
             )
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -319,7 +319,7 @@ fun SplashScreen() {
             Text("🔓", fontSize = 72.sp)
             Spacer(Modifier.height(16.dp))
             Text(
-                "HyperBhosdi",
+                "HizruQuotaUnlock",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Black,
                 color = MiOrange,

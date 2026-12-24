@@ -1,12 +1,12 @@
 <div align="center">
 
-# 🔓 HyperBhosdi
+# 🔓 HizruQuotaUnlock
 
 ### Tired of "quota limit reached"?
 
-**HyperBhosdi applies for your HyperOS bootloader unlock permission at the exact second the daily quota resets — 00:00 Beijing time (9:30 PM IST) — so you don't have to sit there tapping like a maniac.**
+**HizruQuotaUnlock applies for your HyperOS bootloader unlock permission at the exact second the daily quota resets — 00:00 Beijing time (9:30 PM IST) — so you don't have to sit there tapping like a maniac.**
 
-[![Version](https://img.shields.io/badge/version-1.6.1-ff6900)](https://github.com/SumitRaWhat/HizruHyperBhosdi/releases)
+[![Version](https://img.shields.io/badge/version-1.6.2-ff6900)](https://github.com/SumitRaWhat/HizruQuotaUnlock/releases)
 [![Telegram](https://img.shields.io/badge/Telegram-HizruModules-26A5E4?logo=telegram&logoColor=white)](https://t.me/HizruModules)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -20,17 +20,17 @@
 
 Xiaomi only opens a small daily quota for bootloader unlock permission, and it fills up within moments of resetting at midnight Beijing time. Applying by hand means being ready at exactly 9:30 PM IST and hoping your tap lands before everyone else's.
 
-HyperBhosdi does that part for you. Sign in with your Xiaomi account, tap Start, and the app waits in the background, keeps its connection to Xiaomi warm, syncs its clock against Xiaomi's own servers, and fires the application the moment the quota opens.
+HizruQuotaUnlock does that part for you. Sign in with your Xiaomi account, tap Start, and the app waits in the background, keeps its connection to Xiaomi warm, syncs its clock against Xiaomi's own servers, and fires the application the moment the quota opens.
 
 And once permission is granted and the waiting period is over, you don't even need a computer — the app can unlock a phone connected to yours over an OTG cable, right from the phone in your hand.
 
 > [!NOTE]
-> HyperBhosdi is an independent app, not affiliated with Xiaomi. It sends the standard application for you; whether permission is granted, and how long you wait, is entirely Xiaomi's decision.
+> HizruQuotaUnlock is an independent app, not affiliated with Xiaomi. It sends the standard application for you; whether permission is granted, and how long you wait, is entirely Xiaomi's decision.
 
 > [!WARNING]
 > **"Quota limit reached" does not always mean you failed.**
 >
-> Sometimes Xiaomi replies "quota limit reached" even though permission was actually granted on your account. HyperBhosdi re-checks your real account status after every attempt to catch exactly this — but the only 100% sure way to verify is on the phone itself:
+> Sometimes Xiaomi replies "quota limit reached" even though permission was actually granted on your account. HizruQuotaUnlock re-checks your real account status after every attempt to catch exactly this — but the only 100% sure way to verify is on the phone itself:
 >
 > **Settings → Additional settings → Developer options → Mi Unlock status → Add account and device**
 >
@@ -91,9 +91,9 @@ And once permission is granted and the waiting period is over, you don't even ne
 
 ## 📥 Install
 
-1. Download the latest APK from [Releases](https://github.com/SumitRaWhat/HizruHyperBhosdi/releases).
+1. Download the latest APK from [Releases](https://github.com/SumitRaWhat/HizruQuotaUnlock/releases).
 2. Allow installation from the app you downloaded it with.
-3. Install, open HyperBhosdi, and sign in with your Xiaomi account.
+3. Install, open HizruQuotaUnlock, and sign in with your Xiaomi account.
 
 Your phone may warn that the app "could not be verified" — that's the built-in scanner reacting to an APK installed outside an app store. It's about where the app came from, not your data.
 
@@ -114,7 +114,7 @@ Your phone may warn that the app "could not be verified" — that's the built-in
 1. On the phone you want to unlock, sign in with the **same** account and bind it: **Settings → Additional settings → Developer options → Mi Unlock status → Add account and device**.
 2. Binding starts Xiaomi's mandatory waiting period. **Do not bind again, log out, or factory reset during the wait** — the countdown can restart.
 3. Back up everything. Unlocking wipes the phone completely.
-4. When the wait is over, unlock with the official Mi Unlock tool on a PC, or with HyperBhosdi's **Bootloader Unlock** mode: target phone in fastboot, connected over OTG, tap **Find device**, then **Unlock** and confirm the wipe.
+4. When the wait is over, unlock with the official Mi Unlock tool on a PC, or with HizruQuotaUnlock's **Bootloader Unlock** mode: target phone in fastboot, connected over OTG, tap **Find device**, then **Unlock** and confirm the wipe.
 
 ---
 
@@ -160,6 +160,6 @@ Released under the [MIT License](LICENSE).
 
 ## 🙏 Credits
 
-HyperBhosdi is made and maintained by **Sumit Rawat** ([@SumitRaWhat](https://t.me/SumitRaWhat)).
+HizruQuotaUnlock is made and maintained by **Sumit Rawat** ([@SumitRaWhat](https://t.me/SumitRaWhat)).
 
 Based on [MiUnlockApp](https://github.com/Matvel007/MiUnlockApp) by Matvel007 — the original project made the core unlock flow possible. See the in-app Special Thanks section for everyone who helped along the way.

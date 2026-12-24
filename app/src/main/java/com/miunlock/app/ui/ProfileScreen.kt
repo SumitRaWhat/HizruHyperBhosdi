@@ -188,7 +188,7 @@ fun ProfileScreen(
                 SketchCard {
                     SectionTitle("03", tr("О ПРИЛОЖЕНИИ", "ABOUT", "关于"))
                     Text(
-                        "HyperBhosdi ${BuildConfig.VERSION_NAME}",
+                        "HizruQuotaUnlock ${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -204,7 +204,7 @@ fun ProfileScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     AboutLink("Telegram channel — HizruModules", "https://t.me/HizruModules")
-                    AboutLink("GitHub — HyperBhosdi", "https://github.com/SumitRaWhat/HizruHyperBhosdi")
+                    AboutLink("GitHub — HizruQuotaUnlock", "https://github.com/SumitRaWhat/HizruQuotaUnlock")
                     AboutLink("Telegram — @SumitRaWhat", "https://t.me/SumitRaWhat")
                     Spacer(Modifier.height(10.dp))
                     val updateAvailable = settings.latestReleaseTag.isNotBlank() &&

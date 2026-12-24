@@ -7,7 +7,7 @@ import org.json.JSONObject
 /** Checks the fork's GitHub releases for a newer version. */
 object UpdateChecker {
     private const val LATEST_URL =
-        "https://api.github.com/repos/SumitRaWhat/HizruHyperBhosdi/releases/latest"
+        "https://api.github.com/repos/SumitRaWhat/HizruQuotaUnlock/releases/latest"
 
     data class Release(val tag: String, val url: String)
 
@@ -17,7 +17,7 @@ object UpdateChecker {
         connection.connectTimeout = 10_000
         connection.readTimeout = 10_000
         connection.setRequestProperty("Accept", "application/vnd.github+json")
-        connection.setRequestProperty("User-Agent", "HyperBhosdi")
+        connection.setRequestProperty("User-Agent", "HizruQuotaUnlock")
         if (connection.responseCode != 200) return null
         val body = connection.inputStream.bufferedReader().use { it.readText() }
         val json = JSONObject(body)

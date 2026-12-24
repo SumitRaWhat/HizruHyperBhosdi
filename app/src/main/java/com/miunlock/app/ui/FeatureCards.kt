@@ -237,8 +237,10 @@ private fun InfoRow(label: String, value: String) {
 }
 
 private val CHANGELOG = listOf(
-    "1.6 — HyperBhosdi" to listOf(
-        "Renamed to HyperBhosdi, by Sumit Rawat",
+    "1.6.2 — HizruQuotaUnlock" to listOf(
+        "Renamed to HizruQuotaUnlock, by Sumit Rawat",
+    ),
+    "1.6 — Major update" to listOf(
         "Account Status card that checks the real state, even when Xiaomi says quota reached",
         "Eligibility checker, quota reset countdown and 10-minute reminder",
         "Waiting period countdown, auto-retry next day, result notifications",
@@ -277,7 +279,7 @@ fun ChangelogSection() {
 fun shareDebugLog(context: Context) {
     runCatching {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-        val file = File(dir, "hyperbhosdi-log.txt")
+        val file = File(dir, "hizruquotaunlock-log.txt")
         file.writeText(DebugLog.exportText())
         val uri = FileProvider.getUriForFile(
             context, "${context.packageName}.fileprovider", file,
@@ -285,7 +287,7 @@ fun shareDebugLog(context: Context) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "HyperBhosdi debug log")
+            putExtra(Intent.EXTRA_SUBJECT, "HizruQuotaUnlock debug log")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(intent, "Share debug log"))

@@ -25,7 +25,7 @@ internal fun openLink(context: android.content.Context, url: String) {
 }
 
 /** Адрес репозитория: один на всё приложение, чтобы ссылки не расходились. */
-internal const val REPO_URL = "https://github.com/SumitRaWhat/HizruHyperBhosdi"
+internal const val REPO_URL = "https://github.com/SumitRaWhat/HizruQuotaUnlock"
 
 /** Sumit's Telegram channel. */
 internal const val TELEGRAM_URL = "https://t.me/HizruModules"
